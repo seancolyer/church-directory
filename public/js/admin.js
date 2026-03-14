@@ -9,7 +9,7 @@
 const API_BASE_URL = "https://church-directory-api.sean-966.workers.dev";
 
 // Same published CSV URL as directory.js — used here to populate filter dropdowns
-const SHEET_CSV_URL = "";
+const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQtiwhh5XkH2YlF4ZsMhjgKaQj-JgpruWLq4bXE0IptzKZwqFmpjWELtjVgDTt6lvTSgLX6ACk3tZ0f/pub?output=csv";
 
 let password = "";
 let allVolunteers = [];
@@ -46,13 +46,11 @@ async function loadFilters() {
       return {
         region: cells[0]?.trim() || "",
         zone: cells[1]?.trim() || "",
-        neighborhood: cells[2]?.trim() || "",
       };
     });
 
     populateSelect("filter-region", unique(allVolunteers.map((v) => v.region)), "All Regions");
     document.getElementById("filter-region").addEventListener("change", onRegionChange);
-    document.getElementById("filter-zone").addEventListener("change", onZoneChange);
   } catch {
     // Filters will remain empty — admin can still send to all
   }
@@ -62,16 +60,6 @@ function onRegionChange() {
   const region = document.getElementById("filter-region").value;
   const filtered = region ? allVolunteers.filter((v) => v.region === region) : allVolunteers;
   populateSelect("filter-zone", unique(filtered.map((v) => v.zone)), "All Zones");
-  populateSelect("filter-neighborhood", unique(filtered.map((v) => v.neighborhood)), "All Neighborhoods");
-}
-
-function onZoneChange() {
-  const region = document.getElementById("filter-region").value;
-  const zone = document.getElementById("filter-zone").value;
-  let filtered = allVolunteers;
-  if (region) filtered = filtered.filter((v) => v.region === region);
-  if (zone) filtered = filtered.filter((v) => v.zone === zone);
-  populateSelect("filter-neighborhood", unique(filtered.map((v) => v.neighborhood)), "All Neighborhoods");
 }
 
 async function send(type) {
@@ -79,7 +67,6 @@ async function send(type) {
   const subject = document.getElementById("subject").value.trim();
   const region = document.getElementById("filter-region").value;
   const zone = document.getElementById("filter-zone").value;
-  const neighborhood = document.getElementById("filter-neighborhood").value;
   const resultEl = document.getElementById("result");
 
   if (!message) {
@@ -105,7 +92,7 @@ async function send(type) {
 
   try {
     const endpoint = type === "sms" ? "/api/send-sms" : "/api/send-email";
-    const body = { password, message, region, zone, neighborhood };
+    const body = { password, message, region, zone };
     if (type === "email") body.subject = subject;
 
     const response = await fetch(API_BASE_URL + endpoint, {

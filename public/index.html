@@ -5,12 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Church Volunteer Directory</title>
   <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    nav.page-nav { display: flex; gap: 1.5rem; margin-top: 0.5rem; }
+    nav.page-nav a { color: rgba(255,255,255,0.85); text-decoration: none; font-size: 0.9rem; }
+    nav.page-nav a:hover { color: white; }
+  </style>
 </head>
 <body>
   <header>
     <div class="container">
       <h1>Volunteer Directory</h1>
-      <p>Find volunteers by area</p>
+      <nav class="page-nav">
+        <a href="/">Directory</a>
+        <a href="/map.html">Map</a>
+      </nav>
     </div>
   </header>
 
@@ -25,9 +33,6 @@
       </select>
       <select id="filter-zone">
         <option value="">All Zones</option>
-      </select>
-      <select id="filter-neighborhood">
-        <option value="">All Neighborhoods</option>
       </select>
     </div>
 

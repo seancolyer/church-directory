@@ -3,24 +3,57 @@
  * Receives incoming texts, uses Claude Haiku to parse them,
  * tracks registration state in Workers KV, and writes completed
  * registrations to Google Sheets.
+ *
+ * Zone/Region are auto-assigned by looking up the volunteer's zip code
+ * in the "Zones" tab of the Google Sheet.
  */
 import { validateTwilioSignature, twimlResponse } from "../lib/twilio.js";
 import { parseRegistrationMessage } from "../lib/haiku.js";
-import { appendRow, findRow } from "../lib/sheets.js";
+import { appendRow, findRow, readSheet, updateRow } from "../lib/sheets.js";
 
-// Column indices in the Google Sheet (0-indexed)
+// Column indices in the Volunteers sheet (0-indexed)
 const COLS = {
   REGION: 0,
   ZONE: 1,
-  NEIGHBORHOOD: 2,
-  NAME: 3,
-  PHONE: 4,
-  EMAIL: 5,
-  ROLE: 6,
-  ACTIVE: 7,
+  NAME: 2,
+  PHONE: 3,
+  EMAIL: 4,
+  ADDRESS: 5,
+  ZIP: 6,
+  ROLE: 7,
+  ACTIVE: 8,
+};
+
+// Column indices in the Zones sheet
+const ZONE_COLS = {
+  ZIP: 0,
+  ZONE: 1,
+  REGION: 2,
 };
 
 const KV_TTL = 86400; // 24 hours — auto-expire incomplete registrations
+
+/**
+ * Look up zone and region for a zip code from the Zones sheet tab.
+ * @returns {{ zone: string, region: string } | null}
+ */
+async function lookupZone(env, zip) {
+  if (!zip) return null;
+  try {
+    const rows = await readSheet(env, "Zones");
+    for (let i = 1; i < rows.length; i++) {
+      if (rows[i][ZONE_COLS.ZIP] === zip) {
+        return {
+          zone: rows[i][ZONE_COLS.ZONE] || "",
+          region: rows[i][ZONE_COLS.REGION] || "",
+        };
+      }
+    }
+  } catch {
+    // Zones sheet may not exist yet — return null
+  }
+  return null;
+}
 
 export async function handleSmsWebhook(request, env) {
   const url = new URL(request.url);
@@ -55,9 +88,8 @@ export async function handleSmsWebhook(request, env) {
 
   // Check if this phone is already registered in the sheet
   if (!state && body.toUpperCase() !== "UPDATE") {
-    const existing = await findRow(env, COLS.PHONE, from);
+    const existing = await findRow(env, COLS.PHONE, from, "Volunteers");
     if (existing) {
-      // Already registered — prompt for update
       await env.REGISTRATION_STATE.put(
         from,
         JSON.stringify({
@@ -65,7 +97,8 @@ export async function handleSmsWebhook(request, env) {
           extracted: {
             name: existing.row[COLS.NAME],
             email: existing.row[COLS.EMAIL],
-            neighborhood: existing.row[COLS.NEIGHBORHOOD],
+            address: existing.row[COLS.ADDRESS],
+            zip: existing.row[COLS.ZIP],
           },
           history: [],
           sheetRow: existing.rowIndex,
@@ -73,7 +106,7 @@ export async function handleSmsWebhook(request, env) {
         { expirationTtl: KV_TTL }
       );
       return twimlResponse(
-        `Hi ${existing.row[COLS.NAME]}! You're already registered. What would you like to update? (name, email, or neighborhood)`
+        `Hi ${existing.row[COLS.NAME]}! You're already registered. What would you like to update? (name, email, or address)`
       );
     }
   }
@@ -82,40 +115,39 @@ export async function handleSmsWebhook(request, env) {
   const result = await parseRegistrationMessage(env, body, state);
 
   if (result.action === "remove") {
-    // Remove from sheet if they exist
     await env.REGISTRATION_STATE.delete(from);
     return twimlResponse(result.reply);
   }
 
   if (result.complete) {
-    // Registration complete — write to Google Sheet
-    const { name, email, neighborhood } = result.extracted;
+    const { name, email, address, zip } = result.extracted;
+
+    // Look up zone/region from the Zones sheet
+    const zoneInfo = await lookupZone(env, zip);
+
     const row = [
-      "", // Region — admin fills in
-      "", // Zone — admin fills in
-      neighborhood || "",
+      zoneInfo?.region || "", // Region — auto-assigned or admin fills in
+      zoneInfo?.zone || "",   // Zone — auto-assigned or admin fills in
       name || "",
       from,
       email || "",
+      address || "",
+      zip || "",
       "", // Role — admin fills in
       "Yes", // Active
     ];
 
     if (state?.mode === "update" && state?.sheetRow) {
-      // Update existing row
-      const { updateRow } = await import("../lib/sheets.js");
       await updateRow(
         env,
-        `Sheet1!A${state.sheetRow}:H${state.sheetRow}`,
+        `Volunteers!A${state.sheetRow}:I${state.sheetRow}`,
         row
       );
     } else {
-      await appendRow(env, row);
+      await appendRow(env, row, "Volunteers");
     }
 
-    // Clear KV state
     await env.REGISTRATION_STATE.delete(from);
-
     return twimlResponse(result.reply);
   }
 

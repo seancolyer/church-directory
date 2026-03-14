@@ -1,6 +1,6 @@
 /**
  * Fetches published Google Sheet CSV and renders a filterable volunteer directory.
- * No contact info (phone/email) is shown — only name, role, and geography.
+ * No contact info (phone/email/address) is shown — only name, role, and geography.
  *
  * Configure SHEET_CSV_URL below with your published Google Sheet CSV URL.
  */
@@ -9,14 +9,15 @@
 // File > Share > Publish to web > CSV
 const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQtiwhh5XkH2YlF4ZsMhjgKaQj-JgpruWLq4bXE0IptzKZwqFmpjWELtjVgDTt6lvTSgLX6ACk3tZ0f/pub?output=csv";
 
-// Column indices in the published CSV (only public columns)
+// Column indices in the full sheet CSV
+// Volunteers tab: Region, Zone, Name, Phone, Email, Address, Zip, Role, Active
 const COLS = {
   REGION: 0,
   ZONE: 1,
-  NEIGHBORHOOD: 2,
-  NAME: 3,
-  ROLE: 4,
-  ACTIVE: 5,
+  NAME: 2,
+  // Phone (3), Email (4), Address (5), Zip (6) — never displayed
+  ROLE: 7,
+  ACTIVE: 8,
 };
 
 let allVolunteers = [];
@@ -40,32 +41,25 @@ async function init() {
     populateFilters();
     render();
 
-    // Set up event listeners
     document.getElementById("search").addEventListener("input", render);
     document.getElementById("filter-region").addEventListener("change", onRegionChange);
-    document.getElementById("filter-zone").addEventListener("change", onZoneChange);
-    document.getElementById("filter-neighborhood").addEventListener("change", render);
+    document.getElementById("filter-zone").addEventListener("change", render);
   } catch (err) {
     directoryEl.innerHTML = `<div class="error">Failed to load directory: ${err.message}</div>`;
   }
 }
 
-/**
- * Parse CSV text into an array of volunteer objects.
- * Skips the header row and inactive volunteers.
- */
 function parseCsv(csv) {
   const lines = csv.split("\n").filter((line) => line.trim());
   if (lines.length < 2) return [];
 
   return lines
-    .slice(1) // skip header
+    .slice(1)
     .map((line) => {
       const cells = parseCSVLine(line);
       return {
         region: cells[COLS.REGION]?.trim() || "",
         zone: cells[COLS.ZONE]?.trim() || "",
-        neighborhood: cells[COLS.NEIGHBORHOOD]?.trim() || "",
         name: cells[COLS.NAME]?.trim() || "",
         role: cells[COLS.ROLE]?.trim() || "",
         active: cells[COLS.ACTIVE]?.trim().toLowerCase() || "",
@@ -74,9 +68,6 @@ function parseCsv(csv) {
     .filter((v) => v.active === "yes" && v.name);
 }
 
-/**
- * Parse a single CSV line, handling quoted fields with commas.
- */
 function parseCSVLine(line) {
   const cells = [];
   let current = "";
@@ -108,13 +99,9 @@ function parseCSVLine(line) {
   return cells;
 }
 
-/**
- * Populate filter dropdowns with unique values from the data.
- */
 function populateFilters() {
   populateSelect("filter-region", unique(allVolunteers.map((v) => v.region)), "All Regions");
   populateSelect("filter-zone", unique(allVolunteers.map((v) => v.zone)), "All Zones");
-  populateSelect("filter-neighborhood", unique(allVolunteers.map((v) => v.neighborhood)), "All Neighborhoods");
 }
 
 function populateSelect(id, values, allLabel) {
@@ -133,9 +120,6 @@ function unique(arr) {
   return [...new Set(arr)].filter(Boolean).sort();
 }
 
-/**
- * Cascading filter: when region changes, update zone options.
- */
 function onRegionChange() {
   const region = document.getElementById("filter-region").value;
   const filtered = region
@@ -143,37 +127,17 @@ function onRegionChange() {
     : allVolunteers;
 
   populateSelect("filter-zone", unique(filtered.map((v) => v.zone)), "All Zones");
-  populateSelect("filter-neighborhood", unique(filtered.map((v) => v.neighborhood)), "All Neighborhoods");
   render();
 }
 
-/**
- * Cascading filter: when zone changes, update neighborhood options.
- */
-function onZoneChange() {
-  const region = document.getElementById("filter-region").value;
-  const zone = document.getElementById("filter-zone").value;
-  let filtered = allVolunteers;
-  if (region) filtered = filtered.filter((v) => v.region === region);
-  if (zone) filtered = filtered.filter((v) => v.zone === zone);
-
-  populateSelect("filter-neighborhood", unique(filtered.map((v) => v.neighborhood)), "All Neighborhoods");
-  render();
-}
-
-/**
- * Filter and render the volunteer list.
- */
 function render() {
   const search = document.getElementById("search").value.toLowerCase();
   const region = document.getElementById("filter-region").value;
   const zone = document.getElementById("filter-zone").value;
-  const neighborhood = document.getElementById("filter-neighborhood").value;
 
   const filtered = allVolunteers.filter((v) => {
     if (region && v.region !== region) return false;
     if (zone && v.zone !== zone) return false;
-    if (neighborhood && v.neighborhood !== neighborhood) return false;
     if (search && !v.name.toLowerCase().includes(search)) return false;
     return true;
   });
@@ -194,7 +158,7 @@ function render() {
     <div class="volunteer-card">
       <div>
         <div class="name">${escapeHtml(v.name)}</div>
-        <div class="meta">${escapeHtml(v.neighborhood)}${v.zone ? " · " + escapeHtml(v.zone) : ""}${v.region ? " · " + escapeHtml(v.region) : ""}</div>
+        <div class="meta">${v.zone ? escapeHtml(v.zone) : ""}${v.zone && v.region ? " · " : ""}${v.region ? escapeHtml(v.region) : ""}</div>
       </div>
       ${v.role ? `<span class="badge">${escapeHtml(v.role)}</span>` : ""}
     </div>`
