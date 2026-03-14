@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Church Volunteer Directory</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>Volunteer Directory</h1>
+      <p>Find volunteers by area</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="search-bar">
+      <input type="text" id="search" placeholder="Search by name..." autocomplete="off">
+    </div>
+
+    <div class="filters">
+      <select id="filter-region">
+        <option value="">All Regions</option>
+      </select>
+      <select id="filter-zone">
+        <option value="">All Zones</option>
+      </select>
+      <select id="filter-neighborhood">
+        <option value="">All Neighborhoods</option>
+      </select>
+    </div>
+
+    <div class="count" id="count"></div>
+    <div class="directory" id="directory">
+      <div class="loading">Loading directory...</div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>To register as a volunteer, text JOIN to <span id="phone-number">our number</span>.</p>
+    </div>
+  </footer>
+
+  <script src="/js/directory.js"></script>
+</body>
+</html>

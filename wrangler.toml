@@ -1,0 +1,11 @@
+name = "church-directory-api"
+main = "src/worker.js"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Non-secret config set here; secrets set via `wrangler secret put`
+
+[[kv_namespaces]]
+binding = "REGISTRATION_STATE"
+id = "85a6c9001b8840b6ae37661048e10750"
